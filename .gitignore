@@ -361,3 +361,12 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# KioscoAle: toolchains locales que NO son parte del proyecto (se usaba MongoDB antes)
+mongodb/
+compass/
+*.zip
+
+# Local History / temp del editor
+*.tmp
+*.log

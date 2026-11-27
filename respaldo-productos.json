@@ -1,0 +1,61 @@
+﻿[
+{
+  "_id" : ObjectId("6af8c777553c02ec4a8ca2e8"),
+  "nombre" : "Coca Cola",
+  "codigoBarras" : null,
+  "categoria" : "Bebidas",
+  "unidad" : null,
+  "medida" : 0.0,
+  "precio" : 1800.0,
+  "cantidad" : 50,
+  "fechaIngreso" : ISODate("2026-11-14T20:41:26.71Z")
+},
+
+{
+  "_id" : ObjectId("6af8cb6b6e7d57b06fd20b49"),
+  "nombre" : "Alfajor Guaymayen",
+  "codigoBarras" : null,
+  "categoria" : "Golosinas",
+  "unidad" : "Gramos",
+  "medida" : 40.0,
+  "precio" : 1000.0,
+  "cantidad" : 100,
+  "fechaIngreso" : ISODate("2026-11-14T20:58:18.875Z")
+},
+
+{
+  "_id" : ObjectId("6af8cc2d6e7d57b06fd20b4a"),
+  "nombre" : "Cif",
+  "codigoBarras" : null,
+  "categoria" : "Limpieza",
+  "unidad" : "Litros",
+  "medida" : 1.0,
+  "precio" : 3400.0,
+  "cantidad" : 15,
+  "fechaIngreso" : ISODate("2026-11-14T21:01:33.336Z")
+},
+
+{
+  "_id" : ObjectId("6afa48f0b94c7040e6aabbdf"),
+  "nombre" : "Monster",
+  "codigoBarras" : null,
+  "categoria" : "Bebidas",
+  "unidad" : "Mililitros",
+  "medida" : 473.0,
+  "precio" : 2800.0,
+  "cantidad" : 20,
+  "fechaIngreso" : ISODate("2026-11-16T00:06:08.145Z")
+},
+
+{
+  "_id" : ObjectId("6afa5973a14494a72a7a3c2a"),
+  "nombre" : "sal fina",
+  "codigoBarras" : "7790072002080",
+  "categoria" : "Otros",
+  "unidad" : "Gramos",
+  "medida" : 50.0,
+  "precio" : 2500.0,
+  "cantidad" : 15,
+  "fechaIngreso" : ISODate("2026-11-16T01:16:35.701Z")
+}
+]

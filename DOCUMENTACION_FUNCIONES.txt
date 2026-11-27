@@ -1,0 +1,276 @@
+================================================================================
+KIOSCO ALE - FUNCIONES Y MECANICAS IMPORTANTES
+Versión corta. Para abrir con el Bloc de notas.
+================================================================================
+
+Este resumen explica cómo funciona el sistema, no detalla botones ni controles.
+Cuando aparece NombreFuncion() es el nombre real usado en el código.
+
+--------------------------------------------------------------------------------
+1. IDEA GENERAL (MVC)
+--------------------------------------------------------------------------------
+- MODELO: Producto, Venta, ItemVenta, EmpleadoInfo. Solo guardan datos.
+- VISTA: formularios de la PC y páginas web del teléfono.
+- CONTROLADOR: LoginController, ProductoController, CarritoController,
+  EmpleadoController, EscaneoController. Contienen las reglas.
+- DATOS: Data\*Repository.cs y ConexionMariaDB.cs. Son los únicos que hacen SQL.
+- SERVICIOS: ServidorEscaneo.cs, PaginasEscaneo.cs, Ticket.cs,
+  ConsultaCodigoBarras.cs.
+
+Colores del sistema: morado #462E68 y rojo #E74A5B.
+
+--------------------------------------------------------------------------------
+2. ARRANQUE
+--------------------------------------------------------------------------------
+Program.Main()
+    Inicializa MariaDB, suscribe EscaneoController al evento de códigos, inyecta
+    el buscador de productos en el servidor, levanta HTTP (8080) y HTTPS (8443),
+    abre el login y al cerrar detiene ambos servidores.
+
+La "inyección" del buscador es importante: el servidor no conoce la base; recibe
+una función (EscaneoController.BuscarProducto) que le devuelve el producto.
+
+--------------------------------------------------------------------------------
+3. LOGIN Y SESION
+--------------------------------------------------------------------------------
+LoginController.Ingresar(documento, nombre)
+    Admite admin con documento "1234" o empleado activo buscando por DNI y
+    comparando el nombre sin importar mayúsculas.
+
+SesionActual
+    Guarda si es admin, el ID/nombre/DNI del empleado y la hora de ingreso.
+    Cerrar() limpia todo al cerrar sesión.
+
+--------------------------------------------------------------------------------
+4. SERVIDOR HTTP / HTTPS
+--------------------------------------------------------------------------------
+EscaneoService.Iniciar(puerto, puertoHttps)
+    Levanta dos TcpListener en paralelo: HTTP para respaldo y HTTPS para cámara.
+
+CrearCertificado()
+    Genera un certificado autofirmado en memoria (CN=KioscoAle, TLS 1.2) válido
+    para localhost, 127.0.0.1 y la IP de la PC. No se instala ni se guarda.
+    El navegador avisa la primera vez: hay que aceptar una vez.
+
+AtenderCliente() / AtenderClienteHttps()
+    El primero atende HTTP normal; el segundo envuelve la conexión con SslStream
+    y autentica con el certificado. Luego ambos llaman a Atender().
+
+Atender()
+    Lee la petición, aplica timeout de 20 s, responde CORS y delega en Procesar().
+
+Procesar(metodo, ruta, cuerpo)
+    Enrutador. Decide qué responder según la ruta:
+
+    /                  Portal con CAJA y AGREGAR
+    /caja              Página de escaneo para vender
+    /agregar           Página de escaneo para cargar productos
+    /ping              Prueba de vida
+    /zxing.min.js      Librería local de lectura de códigos
+    /scan?codigo=...   Envía código (acepta &destino=caja o agregar)
+    /scan-imagen       Recibe foto en base64 para OCR
+    /ticket            Ticket en HTML
+    /ticket.txt        Ticket en texto
+    /ticket/estado     Consulta si hay ticket nuevo
+    /favicon.ico       Respuesta vacía para evitar error 404
+
+ProcesarCodigo(codigo, destino)
+    Valida el código, busca el producto, dispara CodigoEscaneado y arma la
+    respuesta con ConstruirRespuesta().
+
+ConstruirRespuesta()
+    Devuelve JSON con: ok, codigo, destino, encontrado, datos del producto,
+    mensaje y el bloque "cajero" con lo que realmente vio la PC.
+
+PublicarTicket(html, texto)
+    Guarda el ticket y aumenta TicketVersion para que el celular detecte uno nuevo.
+
+Detener()
+    Cierra los dos listeners y libera el certificado.
+
+--------------------------------------------------------------------------------
+5. PARTE MÓVIL: CÁMARA EN VIVO
+--------------------------------------------------------------------------------
+¿Por qué HTTPS?
+    El navegador solo permite getUserMedia (encender cámara) en HTTPS o
+    localhost. Por eso el teléfono usa https://IP:8443/. En HTTP (8080) la
+    cámara continua queda bloqueada y se usa el modo foto.
+
+PaginasEscaneo.Portal() / Caja() / Agregar() / Pagina()
+    Generan el HTML, CSS y JavaScript que se ve en el teléfono. Pagina() inyecta
+    el destino ("caja" o "agregar") y decide si muestra cámara en vivo o modo
+    foto según HttpsActivo.
+
+Funciones JavaScript importantes (están dentro del HTML generado):
+
+  iniciarCamara()
+      Pide getUserMedia con cámara trasera, muestra el <video> y prueba primero
+      BarcodeDetector; si no existe, usa ZXing sobre el mismo video.
+
+  crearLector() / iniciarZxing() / bucleNativo()
+      Crean el lector y mantienen la lectura continua sin sacar fotos.
+
+  codigoValido(texto)
+      Exige 6 a 20 dígitos y descarta repeticiones del mismo código durante
+      4 segundos para no contar dos veces el mismo producto.
+
+  enviar(codigo) / enviarManual()
+      Hacen fetch a /scan?codigo=...&destino=... y muestran la respuesta.
+
+  mostrarResultado(d)
+      Prioriza d.cajero.mensaje: por eso el teléfono dice exactamente lo mismo
+      que la PC ("Agregado: ...", "SIN STOCK", etc.).
+
+  detenerCamara()
+      Apaga el video y libera las pistas.
+
+  usarFoto() / leerFoto() / leerNumeros()
+      Modo respaldo: toma foto, la lee con ZXing (también girada 90°) y si no
+      puede, la manda a /scan-imagen para OCR en la PC.
+
+  consultarTicket()
+      En /caja pregunta /ticket/estado cada 2 s y avisa cuando hay ticket nuevo.
+
+--------------------------------------------------------------------------------
+6. CANALES Y CONFIRMACIÓN PC <-> TELÉFONO
+--------------------------------------------------------------------------------
+EscaneoController.Registrar(canal, accion)
+    CAJA se registra en "caja" y AGREGAR en "agregar" al abrirse; al cerrarse
+    se quitan con Desregistrar().
+
+EscaneoController.AlRecibir(sender, e)
+    Entrega el aviso solo al canal correspondiente (y a "todos" por
+    compatibilidad), ejecuta la vista con try/catch y espera la confirmación.
+
+CodigoEscaneadoEventArgs.Confirmar(ok, procesado, mensaje)
+    La vista confirma con el mismo texto que muestra en pantalla.
+
+CodigoEscaneadoEventArgs.EsperarConfirmacion(ms)
+    Espera hasta 1,5 s. Si no hay respuesta, se usa el mensaje por defecto.
+
+Resultado: PC y celular siempre muestran el mismo mensaje. Si no hay ningún
+formulario abierto, se dice que el producto existe y qué ventana hay que abrir;
+nunca se dice falsamente "no registrado".
+
+--------------------------------------------------------------------------------
+7. OCR (ÚLTIMO RECURSO)
+--------------------------------------------------------------------------------
+ProcesarImagen(cuerpo)
+    Saca la imagen base64 y el destino, valida tamaño (100 B a 12 MB) y escribe
+    un PNG temporal en %TEMP%\KioscoAleOCR.
+
+ScriptOcr() / EjecutarOcr()
+    Usan Windows.Media.Ocr desde PowerShell con timeout de 20 s.
+
+ExtraerCodigoDeTexto(texto)
+    Prueba los números leídos contra la base y devuelve el que coincida; si no,
+    elige la secuencia más parecida a un código de 8/12/13 dígitos.
+
+Los archivos temporales se borran siempre. Con cámara en vivo casi no se usa.
+
+--------------------------------------------------------------------------------
+8. PRODUCTOS Y FOTOS
+--------------------------------------------------------------------------------
+ProductoController.BuscarPorCodigo(codigo)
+    Búsqueda EXACTA por codigo_barras en MariaDB. Un espacio o guión de más
+    hace que no coincida.
+
+ProductoController.Guardar(...)
+    Si el código existe, actualiza conservando Id y FechaIngreso; si no, inserta.
+    Nombre/categoría/medida pueden venir de internet, pero precio y cantidad
+    siempre los carga la persona.
+
+ConsultaCodigoBarras.Buscar(codigo)
+    Consulta Open Food Facts / Open Products Facts por HTTPS para completar
+    datos de un producto nuevo.
+
+FotoProducto.DesdeArchivo() / DesdeImagen()
+    Reduce la imagen a 320 px por lado y la guarda como JPEG (máx. 2 MB).
+
+ProductoController.GuardarFoto(id, foto)
+    Guarda, reemplaza o quita la foto de un producto ya cargado.
+
+Mecánica de fotos:
+    - Producto existente: la foto guardada aparece al escanear su código o al
+      seleccionarlo en ALMACÉN/CAJA.
+    - Producto nuevo: aparece apenas se elige el archivo. Si no se eligió
+      imagen, no se inventa ninguna foto.
+
+--------------------------------------------------------------------------------
+9. CAJA, STOCK Y TICKET
+--------------------------------------------------------------------------------
+CarritoController.Agregar(producto)
+    Suma 1 unidad (o incrementa la cantidad si ya está) respetando el stock.
+    Si no hay stock, devuelve el motivo y no agrega nada.
+
+CarritoController.CalcularTotales()
+    Calcula artículos, unidades y total del carrito.
+
+CarritoController.Cobrar()
+    Crea la Venta con número, fecha, empleado y comisión. Si falla, conserva el
+    carrito y NO publica ticket. Si funciona, arma el ticket y limpia el carrito.
+
+VentaRepository.Insertar(venta)
+    Transacción única: inserta venta + ítems y descuenta stock con
+    UPDATE ... WHERE cantidad >= pedida. Si falta stock, lanza error y la
+    transacción se descarta: rollback (no se guarda nada ni se descuenta stock).
+
+Ticket.Texto() / Ticket.Html()
+    Generan el ticket para /ticket.txt y /ticket (el de celular, adaptable).
+
+ConfiguracionNegocio.CalcularComision(total)
+    Aplica el porcentaje de App.config solo si hay empleado logueado.
+
+--------------------------------------------------------------------------------
+10. EMPLEADOS
+--------------------------------------------------------------------------------
+EmpleadoController.Alta(nombre, dni)
+    Valida campos y evita DNI duplicado.
+
+EmpleadoController.AlternarEstado(dni)
+    Activa o da de baja al empleado (baja lógica: activo=0).
+
+EmpleadoController.ObtenerInforme()
+    Solo para admin: ventas, artículos, unidades, total, comisión, última venta
+    y promedio por empleado.
+
+No hay Exportar CSV: se quitó el botón, el evento y el método asociado.
+
+--------------------------------------------------------------------------------
+11. BASE DE DATOS Y CONFIGURACIÓN
+--------------------------------------------------------------------------------
+ConexionMariaDB.Inicializar()
+    Crea la base si no existe, crea las tablas y llama a AsegurarColumnaFoto().
+
+AsegurarColumnaFoto()
+    Migra bases antiguas agregando foto LONGBLOB a productos si faltaba.
+
+Tablas: productos, empleados, ventas, venta_items.
+
+App.config:
+    MariaDbConnectionString  Server=127.0.0.1;Port=3306;Uid=root;Pwd=;
+    EscaneoPuerto            8080  (HTTP, modo foto)
+    EscaneoHttpsPuerto       8443  (HTTPS, cámara en vivo)
+    ComisionEmpleado         5
+
+Comandos útiles:
+    mysql.exe -h 127.0.0.1 -P 3306 -u root -D KioscoAleDB
+    dotnet build "...\KioscoAle\KioscoAle.csproj" -c Debug -t:Rebuild -v minimal
+
+--------------------------------------------------------------------------------
+12. PROBLEMAS FRECUENTES
+--------------------------------------------------------------------------------
+- Certificado "no seguro": es autofirmado; aceptarlo una vez. Verificar con
+  https://127.0.0.1:8443/ping.
+- Cámara no enciende: usar el puerto 8443, no el 8080; revisar permiso.
+- Código no encontrado: la búsqueda es exacta. Probar
+  https://IP:8443/scan?codigo=7790072002080&destino=caja.
+- Cobro con stock insuficiente: es correcto; no se guarda nada y el carrito
+  queda para corregir.
+- No conecta MariaDB: debe estar en 127.0.0.1:3306, root sin password.
+- No compila por KioscoAle.exe bloqueado: cerrar Visual Studio o compilar a
+  otra carpeta con -p:OutputPath=...
+
+================================================================================
+FIN
+================================================================================
