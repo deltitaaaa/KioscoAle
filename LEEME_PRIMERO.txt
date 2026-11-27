@@ -1,0 +1,57 @@
+================================================================================
+KIOSCO ALE - LEEME PRIMERO
+================================================================================
+
+Este ZIP AHORA SI esta completo. Trae dos formas de usar el proyecto:
+
+  OPCION A (rapida): EJECUTABLE\KioscoAle.exe
+  OPCION B (codigo): abrir KioscoAle.sln (o KioscoAle.slnx) en Visual Studio.
+
+--------------------------------------------------------------------------------
+OPCION A - EJECUTAR SIN COMPILAR
+--------------------------------------------------------------------------------
+1) Entrar a la carpeta EJECUTABLE y correr KioscoAle.exe.
+   - Ya incluye todos los DLL (MySqlConnector, Newtonsoft.Json, etc.).
+   - No necesita internet ni NuGet.
+   - Si Windows muestra SmartScreen: "Mas informacion" -> "Ejecutar de todos modos".
+   - Requiere .NET Framework 4.7.2 o superior (Windows 10/11 ya lo trae).
+
+2) Tener MariaDB encendido en 127.0.0.1:3306, usuario root, password vacia.
+   Si no esta, iniciar MySQL desde XAMPP. La app crea la base y tablas sola.
+   Opcional: ejecutar crear-base-mariadb.bat para aplicar schema.sql.
+   Para ver la base: abrir-dbeaver.bat.
+
+3) Login: escribir 1234 en NRO. DOCUMENTO (nombre vacio) = administrador.
+   Para empleado: DNI + nombre exacto dado de alta en EMPLEADO.
+
+--------------------------------------------------------------------------------
+OPCION B - COMPILAR DESDE EL CODIGO
+--------------------------------------------------------------------------------
+1) Visual Studio 2019/2022 con workload ".NET desktop development".
+2) Abrir KioscoAle.sln (clasico) o KioscoAle.slnx (nuevo formato).
+3) Dejar que restaure NuGet (MySqlConnector 3.0.0, Newtonsoft.Json 13.0.3).
+4) Compilar (Ctrl+Shift+B) y ejecutar (F5).
+
+   Por consola:
+     dotnet build "KioscoAle\KioscoAle.csproj" -c Debug -t:Rebuild -v minimal
+
+--------------------------------------------------------------------------------
+TELEFONO (escaner)
+--------------------------------------------------------------------------------
+- La PC y el celular deben estar en la misma WiFi.
+- Abrir en el celular:  https://<IP-DE-LA-PC>:8443/
+  (la IP se muestra en el menu de la aplicacion).
+- Aceptar el aviso del certificado la PRIMERA vez y permitir camara.
+- Elegir CAJA o AGREGAR. La camara lee el codigo solo, sin sacar foto.
+- Respaldo: http://<IP-DE-LA-PC>:8080/  (modo foto / OCR).
+- Puertos 8080 y 8443 deben estar libres y permitidos en el firewall.
+- Ticket: /ticket  o  /ticket.txt
+
+--------------------------------------------------------------------------------
+QUE NO ESTA EN EL ZIP (y por que)
+--------------------------------------------------------------------------------
+- .git, bin/, obj/, .vs/ : temporales / historial, no hacen falta.
+- mongodb/, compass/ : herramientas viejas. Hoy se usa MariaDB + DBeaver.
+
+Documentacion completa de funciones: DOCUMENTACION_FUNCIONES.txt
+================================================================================
