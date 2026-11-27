@@ -63,4 +63,4 @@
 #*.RTF   diff=astextplain
 
 # El ZIP maestro no se incluye a si mismo en futuros git archive
-KioscoAle-ProyectoCompleto.zip export-ignore
+KioscoAle-ProyectoCompleto-v2.zip export-ignore
